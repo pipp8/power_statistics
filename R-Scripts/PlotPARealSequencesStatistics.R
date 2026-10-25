@@ -275,7 +275,7 @@ totPrinted <- totPrinted + 1
 
 # ----------------------------------------------------------
 
-for (seq in countMeasures) {
+for (seq in countBasedMeasures) {
 
   df <- filter(tgtDF, Measure == seq)
 
