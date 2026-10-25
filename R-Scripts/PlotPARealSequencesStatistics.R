@@ -15,7 +15,7 @@ library(stringr)
 ###### CODE
 
 bs <- "uniform"
-wd <- sprintf("~/Universita/Src/IdeaProjects/power_statistics/data/PresentAbsent/%s,32", bs)
+wd <- "~/Universita/Src/IdeaProjects/power_statistics/data/PresentAbsent/RealGenomes"
 setwd(wd)
 
 dirname <- "ReportRealSequences"
@@ -33,9 +33,9 @@ csvFilename <- sprintf("%s/%s", dirname, "RealSequencesPairs.csv")
 
 # experiment 2
 genomesDF <- data.frame(
-  genome =     c("Chimpanzee", "MacacaMulatta", "HouseMouse", "CElegans", "Yeast", "PiceaAbies"),
-  divergence = c( 0.9877,        0.9354,         0.4000,       0.693,      0.500,     0.400),
-  mya =	       c( 6.4,           28.8,             87,           686,        1275,    1530)
+  genome =     c("Chimpanzee", "MacacaMulatta", "HouseMouse", "CElegans", "Yeast"),
+  divergence = c( 0.9877,        0.9354,         0.4000,       0.693,      0.500),
+  mya =	       c( 6.4,           28.8,             87,           686,        1275)
 )
 
 
@@ -46,7 +46,7 @@ PAMeasures <- c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel",
 pltMeasures <- c("D2", "Euclidean", "Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel",
                  "Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
 mainMeasures <- c("Jaccard", "Russel", "Hamman")
-countMeasures <- c("D2", "Euclidean")
+countBasedMeasures <- c("D2", "Euclidean")
 
 xWidth <- 2.5 # larghezza di una singola colonna del pannello
 yHeight <- 12 # altezza di tutti i grafici
@@ -57,7 +57,7 @@ deltaWidth <- 0.8 # incremento width x misura per eventuali y-axis header
 #  Yeast, CElegans, HomoSapiens, Schistosoma, Lemur, MacacaMulatta, PiceaAbies
 # genomes <- c( "Yeast", "CElegans", "HomoSapiens", "Schistosoma", "Lemur", "MacacaMulatta", "PiceaAbies")
 genomes <- c( "Yeast", "CElegans", "HomoSapiens", "PiceaAbies")
-sortedGenomes <- c("Yeast", "CElegans", "HomoSapiens", "PiceaAbies")
+# sortedGenomes <- c("Yeast", "CElegans", "HomoSapiens", "PiceaAbies")
 sortedGenomes <- genomesDF[[1]]
 restrictedGenomes <- c("HomoSapiens")
 restrictedGenomes2<- c("Yeast", "CElegans", "HomoSapiens")
@@ -216,6 +216,7 @@ if (!file.exists(dfFilename)) {
 
 
 # ordina i genomi per distanza crescente
+tgtDF <- filter(tgtDF, Genome %in% sortedGenomes)
 tgtDF$Genome <- factor(tgtDF$Genome, levels = sortedGenomes)
 tgtDF$Measure <- factor(tgtDF$Measure)
 tgtDF$k <-factor(tgtDF$k,levels(factor(tgtDF$k)))
@@ -296,6 +297,27 @@ for (seq in countMeasures) {
   # print(sp1)
   outfname <- sprintf( "%s/PanelRealGenomes-%s.pdf", dirname, seq)
   ggsave( outfname, device = pdf(), width = xWidth, height = yHeight, units = "cm", dpi = 300)
+  dev.off() # only 129kb in size
+  totPrinted <- totPrinted + 1
+
+  sp1 <- ggplot(df, aes(x = Genome, y = distance, group = 1)) +
+    geom_line(aes(color = k)) +
+    geom_point(size = 0.8) +
+    facet_grid( rows = vars(k), cols = vars(Measure), labeller = labeller( k = label_both), scales = "free_y") +
+    # scale_y_continuous(limits = c(0, 1), labels=c("0", "0.5", "1"), breaks = c(0, 0.5, 1)) +
+    theme_bw() + theme(panel.spacing=unit(0.1, "lines"),
+                       strip.text.x = element_text( size = 8, angle = 0),
+                       strip.text.y = element_blank(),
+                       legend.position = "none",
+                       axis.text.y = element_text( size = rel( 0.70)),
+                       axis.title.y = element_blank(),
+                       axis.text.x = element_text( size = rel( 0.65), angle = 60, hjust=1),
+                       axis.title.x = element_blank())
+
+  #  dev.new(width = 6, height = 6)
+  # print(sp1)
+  outfname <- sprintf( "%s/PanelRealGenomes-%s-WithYValues.pdf", dirname, seq)
+  ggsave( outfname, device = pdf(), width = xWidth*1.4, height = yHeight, units = "cm", dpi = 300)
   dev.off() # only 129kb in size
   totPrinted <- totPrinted + 1
 }
