@@ -1,5 +1,8 @@
 library(DescTools)
+library(tidyr)
+library(tidyverse)
 library(dplyr)
+library(forcats)
 library(ggplot2)
 library(hrbrthemes)
 library(r2r)
@@ -38,6 +41,12 @@ genomesDF <- data.frame(
   mya =	       c( 6.4,           28.8,             87,           686,        1275)
 )
 
+etichette <- c(
+  "AN" = "A/N",
+  "BN" = "B/N",
+  "CN" = "C/N",
+  "DN" = "D/N"
+)
 
 similarities <- c('D2')
 # misure di riferimento
@@ -192,6 +201,11 @@ if (!file.exists(dfFilename)) {
 
   # cat(sprintf("Filtered measures: Anderberg, Gower, Phi, Yule, EuclideanZ, Mash.Distance.1000, Mash.Distance.10000, Mash.Distance.100000. (%d rows).\n",nrow(tgtDF)))
 
+  tgtDF$AD <- (tgtDF$A+tgtDF$D) / tgtDF$N
+  tgtDF$AN <- tgtDF$A / tgtDF$N
+  tgtDF$BN <- tgtDF$B / tgtDF$N
+  tgtDF$CN <- tgtDF$C / tgtDF$N
+  tgtDF$DN <- tgtDF$D / tgtDF$N
   tgtDF$k <- factor(tgtDF$k)
   # tgtDF$Theta = factor(tgtDF$Theta)
 
@@ -221,7 +235,165 @@ tgtDF$Genome <- factor(tgtDF$Genome, levels = sortedGenomes)
 tgtDF$Measure <- factor(tgtDF$Measure)
 tgtDF$k <-factor(tgtDF$k,levels(factor(tgtDF$k)))
 
+#
+# costruzione tabelle per i dati numerici
+#
+# tabella 1 : A/N, B/N, C/N, D/N, + mainMeasures <- c("Jaccard", "Russel", "Hamman")
+df <- filter(tgtDF, Measure %in% mainMeasures)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(Genome, k, AN, BN, CN, DN, Hamman, Jaccard, Russel)
+df <- df %>% arrange( k, factor(Genome, levels = sortedGenomes))
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+# tabella 2 : countBasedMeasures <- c("D2", "Euclidean")
+df <- filter(tgtDF, Measure %in% countBasedMeasures)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(Genome, k, D2, Euclidean)
+df <- df %>% arrange( k, factor(Genome, levels = countBasedMeasures))
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+# tabella 3: c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai")
+Measures <-  c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai")
+df <- filter(tgtDF, Measure %in% Measures)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(Genome, k, Antidice, Dice, Jaccard, Kulczynski, Ochiai)
+df <- df %>% arrange( k, factor(Genome, levels = Measures))
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+# tabella 4: c("Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
+Measures <-  c("Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
+df <- filter(tgtDF, Measure %in% Measures)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(Genome, k, Hamman, Hamming, Matching, Sneath, Tanimoto)
+df <- df %>% arrange( k, factor(Genome, levels = Measures))
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+# ------------ fine tabelle --------------
+
+
 totPrinted <- 0
+# grafico delle densità A/N x tutti i genomi
+#df <- filter(tgtDF, Measure %in% mainMeasures)
+# df <- tgtDF
+df <- filter(tgtDF, Measure == "Jaccard")
+
+df_long <- df %>%
+  pivot_longer(
+    cols = c(AN, BN, CN, DN),
+    names_to = "variabile",
+    values_to = "valore"
+  )
+df_long <- df_long %>%
+  mutate(
+    variabile = fct_relevel(
+      variabile, "AN", "BN", "CN", "DN") #, "AD", "density"
+  )
+
+cols <- length(levels(factor(df_long$variabile)))
+
+p1 <- ggplot(data=df_long, aes(x=Genome, y = valore)) +
+  geom_point(size = 0.8, alpha = 0.7) +
+  facet_grid( rows = vars(k), cols = vars(variabile),
+              labeller = labeller(variabile = as_labeller(etichette), k = label_both)) +
+  scale_y_continuous( # name = "Density Values",
+                     breaks=c(0, 0.5, 1),
+                     labels=c("0", "0.5", "1")) +
+  theme_bw() + theme( panel.spacing=unit(0.2, "lines"),
+                      legend.position = "none",
+                      strip.text.x = element_text( size = 8, angle = 0),
+                      axis.text.x = element_text( size = rel( 0.7), angle = 45, hjust=1),
+                      axis.title.x = element_blank(),
+                      axis.title.y = element_blank())
+#                         axis.text.x=element_blank())
+
+outfname <- sprintf( "%s/PanelABCDRealGenomes.png", dirname)
+ggsave( outfname, device = png(),  width = xWidth*cols + 2 * deltaWidth, height = yHeight, units = "cm", dpi = 300)
+dev.off()
+totPrinted <- totPrinted + 1
+
+df <- filter(tgtDF, Measure == "Jaccard")
+# grafico valori A/N
+sp1 <- ggplot(data=df, aes(x=Genome, y=density, label=density)) +
+  geom_line(aes(color = k)) +
+  geom_point(size = 0.8) +
+  facet_grid( rows = vars(k), labeller = labeller( k = label_both)) +
+  scale_y_continuous(name = "Genome A/N Values",
+                     breaks=c(0, 0.5, 1),
+                     labels=c("0", "0.5", "1")) +
+  theme_bw() + theme( panel.spacing=unit(0.2, "lines"),
+                      legend.position = "none",
+                      strip.text.x = element_text( size = 8, angle = 0),
+                      axis.text.x = element_text( size = rel( 0.7), angle = 45, hjust=1),
+                      axis.title.x = element_blank())
+#                         axis.text.x=element_blank())
+
+outfname <- sprintf( "%s/PanelDensitiesRealGenomes-allMeasures.png", dirname)
+ggsave( outfname, device = png(),  width = xWidth + 2 * deltaWidth, height = yHeight, units = "cm", dpi = 300)
+dev.off()
+
+totPrinted <- totPrinted + 1
+
+
+# grafico delle densità (A+D)/N x tutti i genomi
+sp1 <- ggplot(data=df, aes(x=Genome, y=AD, label=density)) +
+  geom_line(aes(color = k)) +
+  geom_point(size = 0.8) +
+  facet_grid( rows = vars(k), labeller = labeller( k = label_both)) +
+  scale_y_continuous(name = "Genome (A+D)/N Values",
+                     breaks=c(0, 0.5, 1),
+                     labels=c("0", "0.5", "1")) +
+  theme_bw() + theme( panel.spacing=unit(0.2, "lines"),
+                      legend.position = "none",
+                      strip.text.x = element_text( size = 8, angle = 0),
+                      axis.text.x = element_text( size = rel( 0.7), angle = 45, hjust=1),
+                      axis.title.x = element_blank())
+#                         axis.text.x=element_blank())
+
+outfname <- sprintf( "%s/PanelRariRealGenomes-allMeasures.png", dirname)
+ggsave( outfname, device = png(), width = xWidth + 2 * deltaWidth, height = yHeight, units = "cm", dpi = 300)
+dev.off()
+totPrinted <- totPrinted + 1
+
 
 # filter(tgtDF, Genome %in% restrictedGenomes3 & Measure %in% PAMeasures & Theta <= 0.3 & (k == 12 | k == 16))
 df <- filter(tgtDF, Measure %in% mainMeasures)
@@ -275,9 +447,9 @@ totPrinted <- totPrinted + 1
 
 # ----------------------------------------------------------
 
-for (seq in countBasedMeasures) {
+for (mes in countBasedMeasures) {
 
-  df <- filter(tgtDF, Measure == seq)
+  df <- filter(tgtDF, Measure == mes)
 
   sp1 <- ggplot(df, aes(x = Genome, y = distance, group = 1)) +
     geom_line(aes(color = k)) +
@@ -295,7 +467,7 @@ for (seq in countBasedMeasures) {
 
   #  dev.new(width = 6, height = 6)
   # print(sp1)
-  outfname <- sprintf( "%s/PanelRealGenomes-%s.pdf", dirname, seq)
+  outfname <- sprintf( "%s/PanelRealGenomes-%s.pdf", dirname, mes)
   ggsave( outfname, device = pdf(), width = xWidth, height = yHeight, units = "cm", dpi = 300)
   dev.off() # only 129kb in size
   totPrinted <- totPrinted + 1
@@ -307,7 +479,7 @@ for (seq in countBasedMeasures) {
     # scale_y_continuous(limits = c(0, 1), labels=c("0", "0.5", "1"), breaks = c(0, 0.5, 1)) +
     theme_bw() + theme(panel.spacing=unit(0.1, "lines"),
                        strip.text.x = element_text( size = 8, angle = 0),
-                       strip.text.y = element_blank(),
+                       strip.text.y = if (mes == "Euclidean") element_text( size = 8) else element_blank(),
                        legend.position = "none",
                        axis.text.y = element_text( size = rel( 0.70)),
                        axis.title.y = element_blank(),
@@ -316,8 +488,8 @@ for (seq in countBasedMeasures) {
 
   #  dev.new(width = 6, height = 6)
   # print(sp1)
-  outfname <- sprintf( "%s/PanelRealGenomes-%s-WithYValues.pdf", dirname, seq)
-  ggsave( outfname, device = pdf(), width = xWidth*1.4, height = yHeight, units = "cm", dpi = 300)
+  outfname <- sprintf( "%s/PanelRealGenomes-%s-WithYValues.pdf", dirname, mes)
+  ggsave( outfname, device = pdf(), width = if (mes == "Euclidean") xWidth*1.7 else xWidth*1.4, height = yHeight, units = "cm", dpi = 300)
   dev.off() # only 129kb in size
   totPrinted <- totPrinted + 1
 }
