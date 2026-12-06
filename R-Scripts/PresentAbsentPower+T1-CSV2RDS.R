@@ -10,15 +10,17 @@ library(dplyr)
 ###### OPTIONS
 
 # Sets the path of the directory containing the output of FADE
-setwd("~/Universita/Src/IdeaProjects/power_statistics/data/PresentAbsent")
+setwd("~/Universita/Src/IdeaProjects/power_statistics/data/PresentAbsent/uniform,32")
 
 # Defines the name of the file containing a copy of the dataframe created by this script
 # dfFilename <- "PresentAbsent-Power+T1.RDS"
 # csvFilename <- 'PresentAbsentData-all.csv'
 # nullModel <- 'Uniform'
-dfFilename <- "PresentAbsentEC-Power+T1.RDS"
-csvFilename <- 'PresentAbsentECData.csv'
+dfFilename <- "PresentAbsentEC-Power+T1-uniform.RDS"
+# csvFilename <- 'PresentAbsentECData.csv'
+csvFilename <- "PresentAbsentData-uniform-32-1000-20260920-1948.csv"
 nullModel <- 'ShuffledEColi'
+nullModel <- 'Uniform'
 T1Model <- paste( sep='', nullModel, '-T1')
 
 ###### CODE
@@ -50,43 +52,45 @@ getT1error <- function( nm, threshold)
   return (sum(nm < threshold) / length(nm))
 }
 
-columnClasses = c(
-            #   model	    gamma	    seqLen	   pairId	       k
+columnClasses <- c(
+            # 0: model	    gamma	    seqLen	 pairId	       k
             "character", "numeric", "integer", "integer", "integer",
-            #   A	        B	         C	        D	        N
+            # 5:  A	        B	         C	        D	        N
             "numeric", "numeric", "numeric", "numeric", "numeric",
             # 15 x misure present absent
-            # Anderberg	Antidice	 Dice	     Gower	    Hamman	  Hamming	   Jaccard	  Kulczynski  
+            # 10: Anderberg	Antidice Dice	     Gower	    Hamman	  Hamming	   Jaccard	  Kulczynski
             "numeric", "numeric", "numeric", "numeric", "numeric", "numeric", "numeric", "numeric",
-            # Matching	 Ochiai	     Phi	     Russel	   Sneath    	Tanimoto	  Yule
+            # 18: Matching	 Ochiai	  Phi	   Russel	  Sneath    Tanimoto	Yule
             "numeric", "numeric", "numeric", "numeric", "numeric", "numeric", "numeric",
-            # mash 4 x 3 (P value, Mash distance, A, N)
-            "numeric", "numeric", "numeric", "numeric", 
+            # 25: mash 4 x 3 (P value, Mash distance, A, N)
             "numeric", "numeric", "numeric", "numeric",
+            "numeric", "numeric", "numeric", "numeric",
+            "numeric", "numeric", "numeric", "numeric",
+            # 37: D2, D2z, Euclidean, Euclid_norm,
             "numeric", "numeric", "numeric", "numeric",
             # dati entropia 5 x seq x 2 (A-B)
             # sequence-A
-            # NKeysA	 2*totalCntA  deltaA	    HkA	       errorA
+            # 41: NKeysA 2*totalCntA  deltaA	 HkA	  errorA
             "numeric", "numeric", "numeric", "numeric", "numeric",
             # sequence-B
-            # NKeysB	 2*totalCntB  deltaB	    HkB	      errorB
-            "numeric", "numeric", "numeric", "numeric", "numeric")
+            # 46: NKeysB 2*totalCntB  deltaB	HkB	      errorB
+            "numeric", "numeric", "numeric", "numeric", "numeric") # 51 valori
 
 
-df <-read.csv( file = csvFilename, colClasses = columnClasses)
-df$model = factor(df$model)
+df <-read.csv( file = csvFilename, colClasses = columnClasses, sep = ",", dec = ".")
+df$model <- factor(df$model)
 # df$gamma = factor(df$gamma)
 # df$k = factor(df$k)
 # df$seqLen = factor(df$seqLen)
 
 
-ll = levels(factor(df$gamma))
-gValues = as.double(ll[2:length(ll)])
-kValues = as.integer(levels(factor(df$k)))
-lengths = as.integer(levels(factor(df$seqLen)))
+ll <- levels(factor(df$gamma))
+gValues <- as.double(ll[2:length(ll)])
+kValues <- as.integer(levels(factor(df$k)))
+lengths <- as.integer(levels(factor(df$seqLen)))
 col <- colnames(df)
-measures <- c(col[11:25], col[27], col[31], col[35])
-altModels = levels(df$model)[1:2]
+measures <- c(col[11:25], col[27], col[31], col[35], col[38], col[40], col[41])
+altModels <-levels(df$model)[1:2]
 
 alphaValues <- c( 0.01, 0.05, 0.10)
 
@@ -94,7 +98,10 @@ write( "Len, K, Measure, Gamma, Alpha, Threshold\n", file = "Threshold=1.csv", a
 
 resultsDF <- data.frame( Measure = character(),  Model = character(), len = numeric(), gamma = double(),
                          k = numeric(), alpha=double(), threshold = double(),
-                         power = double(), T1 = double(), stringsAsFactors=FALSE)
+                         power = double(), T1 = double(),
+                         AN = numeric(), BN = numeric(), CN = numeric(), DN = numeric(),
+                         sdAN = numeric(), sdBN = numeric(), sdCN = numeric(), sdDN = numeric(),
+                         stringsAsFactors=FALSE)
 
 for( len in lengths) {
   cat(sprintf("len = %d\n", len))
@@ -103,7 +110,7 @@ for( len in lengths) {
     # Collect the Null-Model results
     nm <- filter( df, df$model == nullModel & df$seqLen == len & df$k == kv)
     for( mes in measures) {
-      cat(sprintf("\t\t%s: ", mes))
+      cat(sprintf("\t\t%s:\t", mes))
       nmDistances <- sort(nm[[mes]])   # sort in ordine crescente sono tutte dissimilarità / distanze
       for( g in gValues) { # salta gamma == 0
         for(alpha in alphaValues) {
@@ -115,7 +122,7 @@ for( len in lengths) {
           # }
           for(altMod in altModels ) {  # 2 alternative models "MotifRepl-U" "PatTransf-U"
             am <- filter( df, df$model == altMod & df$gamma == g & df$seqLen == len & df$k == kv)
-            power = getPower(am, mes, threshold)
+            power <- getPower(am, mes, threshold)
 #            cat(sprintf("AM: %s, power = %f  -  ", altMod, power))
             cat('.')
             if(altMod == altModels[1]) {
@@ -124,7 +131,10 @@ for( len in lengths) {
               T1 <- getT1error(nmT1[[mes]], threshold)
 #              cat(sprintf("T1-error = %f  -  ", T1))
             }
-            resultsDF[nrow( resultsDF)+1,] <- list(mes, altMod, len, g, kv, alpha, threshold, power, T1)
+
+            resultsDF[nrow( resultsDF)+1,] <- list(mes, altMod, len, g, kv, alpha, threshold, power, T1,
+                                                   mean(nm$A/nm$N), mean(nm$B/nm$N), mean(nm$C/nm$N), mean(nm$D/nm$N),
+                                                   sd(nm$A/nm$N), sd(nm$B/nm$N), sd(nm$C/nm$N), sd(nm$D/nm$N))
           }
         }
       }

@@ -1,5 +1,8 @@
 library(DescTools)
 library(dplyr)
+library(tidyr)
+library(tidyverse)
+library(dplyr)
 library(ggplot2)
 library(hrbrthemes)
 library(r2r)
@@ -29,6 +32,9 @@ PAMeasures <- c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel",
 pltMeasures <- c("D2", "Euclidean", "Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel",
                  "Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
 mainMeasures <- c("Jaccard", "Russel", "Hamman")
+MeasuresAN <-  c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai")
+MeasuresAD <-  c("Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
+countBasedMeasures <- c("D2", "Euclidean")
 
 xWidth <- 2.5 # larghezza di una singola colonna del pannello
 yHeight <- 12 # altezza di tutti i grafici
@@ -80,8 +86,7 @@ restrictedGenomes2<- c("Yeast", "CElegans", "HomoSapiens")
 restrictedGenomes3 <- c( "Yeast", "CElegans", "HouseMouse", "MacacaMulatta", "Chimpazee", "HomoSapiens")
 
 
-
-                         types <- c("1:3", "4:6", "7:9", "9:11", "4:11", "all")
+types <- c("1:3", "4:6", "7:9", "9:11", "4:11", "all")
 elements <- c("1:3", "4:6", "7:9", "9:11", "4:11", "1:11")
 
 tgtDF <- data.frame( Genome = character(), Measure = character(), Theta = integer(), k = integer(),
@@ -243,6 +248,115 @@ tgtDF <-readRDS( file = df1Filename)
 # cvDF$type <-factor(cvDF$type)
 
 tgtDF$AD <- (tgtDF$A+tgtDF$D) / tgtDF$N
+
+# thetaValues <- c(0.01, 0.03, 0.06, 0.1, 0.2, 0.3)
+thetaValues <- c(0.01, 0.06, 0.3, 0.7, 0.9)
+
+# costruzione tabelle per i dati numerici
+#
+# tabella 1 : distanze in funzione di Theta per le mainMeasures <- c("Jaccard", "Russel", "Hamman")
+df <- filter(tgtDF, Measure %in% mainMeasures & Genome == "HomoSapiens")
+df <- filter( df, Theta %in% thetaValues)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select( Theta, k, "Hamman", "Jaccard", "Russel")
+df <- df %>% arrange( k, Theta)
+df$Theta <- factor(df$Theta)
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+# tabella 2 : countBasedMeasures <- c("D2", "Euclidean")
+df <- filter(tgtDF, Measure %in% countBasedMeasures & Genome == "HomoSapiens")
+df <- filter( df, Theta %in% thetaValues)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(Theta, k, D2, Euclidean)
+df <- df %>% arrange( k, Theta)
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+
+# tabella 3 : distanze in funzione di Theta per le misure che dipendono da A/N
+# MeasuresAN <-  "Antidice"   "Dice"       "Jaccard"    "Kulczynski" "Ochiai"
+df <- filter(tgtDF, Measure %in% MeasuresAN & Genome == "HomoSapiens")
+df <- filter( df, Theta %in% thetaValues)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select( Theta, k, all_of(MeasuresAN))
+df <- df %>% arrange( k, Theta)
+df$Theta <- factor(df$Theta)
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+# tabella 4 : distanze in funzione di Theta per le misure che dipendono da (A+D)/N
+# MeasuresAD <-  "Hamman"   "Hamming"  "Matching" "Sneath"   "Tanimoto"
+df <- filter(tgtDF, Measure %in% MeasuresAD & Genome == "HomoSapiens")
+df <- filter( df, Theta %in% thetaValues)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select( Theta, k, all_of(MeasuresAD))
+df <- df %>% arrange( k, Theta)
+df$Theta <- factor(df$Theta)
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+
+# tabella 5 : Valori A/N, B/N, C/N, D/N e distanze in funzione di Theta per le mainMeasures <- c("Jaccard", "Russel", "Hamman")
+df <- filter(tgtDF, Measure %in% mainMeasures & Genome == "HomoSapiens")
+df <- filter( df, Theta %in% thetaValues)
+df$AN <- df$A/df$N
+df$BN <- df$B/df$N
+df$CN <- df$C/df$N
+df$DN <- df$D/df$N
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(Theta, k, "AN", "BN", "CN", "DN", "Hamman", "Jaccard", "Russel")
+df <- df %>% arrange( k, Theta)
+df$Theta <- factor(df$Theta)
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
+
+
 
 totPrinted <- 0
 

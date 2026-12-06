@@ -27,6 +27,25 @@ similarities <- c('D2')
 dfFilename <- sprintf("%s/realDistanceAll.RDS", dirname )
 csvFilename <- sprintf("%s/%s", dirname, "RealSequencesPairs.csv")
 
+
+etichette <- c(
+  "AN" = "A/N",
+  "BN" = "B/N",
+  "CN" = "C/N",
+  "DN" = "D/N"
+)
+
+
+xWidth <- 2.5 # larghezza di una singola colonna del pannello
+yHeight <- 12 # altezza di tutti i grafici
+deltaWidth <- 0.8 # incremento width x misura per eventuali y-axis header
+
+# Defines the name of the file containing a copy of the dataframe created by this script
+#  Yeast, CElegans, HomoSapiens, Schistosoma, Lemur, MacacaMulatta, PiceaAbies
+# genomes <- c( "Yeast", "CElegans", "HomoSapiens", "Schistosoma", "Lemur", "MacacaMulatta", "PiceaAbies")
+# genomes <- c( "Yeast", "CElegans", "HomoSapiens", "PiceaAbies")
+# sortedGenomes <- c("Yeast", "CElegans", "HomoSapiens", "PiceaAbies")
+
 # experiment 1
 #genomesDF <- data.frame(
 #  genome =     c("Chimpanzee", "Bonobo",	"Gorilla",	"Orangutan",	"MacacaMulatta",	"GrayMouseLemur",	"SootyMangabey",	"Pig", "HouseMouse",	"Gallus"),
@@ -41,13 +60,6 @@ genomesDF <- data.frame(
   mya =	       c( 6.4,           28.8,             87,           686,        1275)
 )
 
-etichette <- c(
-  "AN" = "A/N",
-  "BN" = "B/N",
-  "CN" = "C/N",
-  "DN" = "D/N"
-)
-
 similarities <- c('D2')
 # misure di riferimento
 PAMeasures <- c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel",
@@ -55,18 +67,10 @@ PAMeasures <- c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel",
 pltMeasures <- c("D2", "Euclidean", "Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel",
                  "Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
 mainMeasures <- c("Jaccard", "Russel", "Hamman")
+MeasuresAN <-  c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai")
+MeasuresAD <-  c("Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
 countBasedMeasures <- c("D2", "Euclidean")
 
-xWidth <- 2.5 # larghezza di una singola colonna del pannello
-yHeight <- 12 # altezza di tutti i grafici
-deltaWidth <- 0.8 # incremento width x misura per eventuali y-axis header
-
-
-# Defines the name of the file containing a copy of the dataframe created by this script
-#  Yeast, CElegans, HomoSapiens, Schistosoma, Lemur, MacacaMulatta, PiceaAbies
-# genomes <- c( "Yeast", "CElegans", "HomoSapiens", "Schistosoma", "Lemur", "MacacaMulatta", "PiceaAbies")
-genomes <- c( "Yeast", "CElegans", "HomoSapiens", "PiceaAbies")
-# sortedGenomes <- c("Yeast", "CElegans", "HomoSapiens", "PiceaAbies")
 sortedGenomes <- genomesDF[[1]]
 restrictedGenomes <- c("HomoSapiens")
 restrictedGenomes2<- c("Yeast", "CElegans", "HomoSapiens")
@@ -260,7 +264,7 @@ df <- filter(tgtDF, Measure %in% countBasedMeasures)
 
 df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
 df <- df %>% select(Genome, k, D2, Euclidean)
-df <- df %>% arrange( k, factor(Genome, levels = countBasedMeasures))
+df <- df %>% arrange( k, factor(Genome, levels = sortedGenomes))
 
 df_sci <- df %>%
   mutate(
@@ -273,12 +277,11 @@ df_sci <- df %>%
 print(df_sci, n = Inf)
 
 # tabella 3: c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai")
-Measures <-  c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai")
-df <- filter(tgtDF, Measure %in% Measures)
+df <- filter(tgtDF, Measure %in% MeasuresAN)
 
 df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
 df <- df %>% select(Genome, k, Antidice, Dice, Jaccard, Kulczynski, Ochiai)
-df <- df %>% arrange( k, factor(Genome, levels = Measures))
+df <- df %>% arrange( k, factor(Genome, levels = sortedGenomes))
 
 df_sci <- df %>%
   mutate(
@@ -291,12 +294,11 @@ df_sci <- df %>%
 print(df_sci, n = Inf)
 
 # tabella 4: c("Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
-Measures <-  c("Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
-df <- filter(tgtDF, Measure %in% Measures)
+df <- filter(tgtDF, Measure %in% MeasuresAD)
 
 df <- df %>% pivot_wider( names_from = Measure, values_from = distance) # aggiunge le colonne una per ciascuna misura
 df <- df %>% select(Genome, k, Hamman, Hamming, Matching, Sneath, Tanimoto)
-df <- df %>% arrange( k, factor(Genome, levels = Measures))
+df <- df %>% arrange( k, factor(Genome, levels = sortedGenomes))
 
 df_sci <- df %>%
   mutate(

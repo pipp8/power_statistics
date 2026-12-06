@@ -1,4 +1,6 @@
 library(rjson)
+library(tidyr)
+library(tidyverse)
 library(dplyr)
 library(stringr)
 library(RColorBrewer)
@@ -51,7 +53,7 @@ if (!dir.exists(dirname)) {
 
 if (!file.exists(dfFilename)) {
   cat( sprintf("Input Dataframe (%s) does not exist. Exiting\n", dfFilename))
-  quit(save = "ask")
+  stop()
 }
 
 # modifica i fattori di scala per ciascuna riga del pannello
@@ -60,7 +62,7 @@ TranslationTable[["Mash.Distance.10000."]] <- "Mash"
 
 
 TerminologyServer <- function( key) {
-  v = TranslationTable[[key]]
+  v <- TranslationTable[[key]]
   if (v == 0) {
     return( key)
   } else {
@@ -117,6 +119,7 @@ l4 <- c("Anderberg", "Gower", "Yule", "Mash.distance.1000.", "Mash.distance.1000
 # riordina la lista delle misure
 # sortedMeasures <- c(l1, l2, l3)
 mainMeasures <- c(l1, "Jaccard")
+mainPAMeasures <- c( "Hamman", "Jaccard", "Russel")
 restrictedMeasures <- c("D2", "Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai")
 PAMeasures <- c(l2, l3)
 xWidth <- 1.5 # larghezza di una singola colonna del pannello
@@ -167,6 +170,9 @@ df1 <- filter( dfAll, Measure %in% mainMeasures) # solo le 4 misure
 df2 <- filter( dfAll, Measure %in% PAMeasures) # solo le misure Present Absent
 df3 <- filter( dfAll, Measure %in% restrictedMeasures)
 
+plotT1 <- c( "D2", mainPAMeasures)
+df4 <- filter( dfAll, Measure %in% plotT1)
+
 cat(sprintf("4 misure: %s (%d rows).\n", str(mainMeasures),nrow(df1)))
 cat(sprintf("4 misure filtered: %s.\n", str(setdiff( allMeasures, levels(factor(df1$Measure))))))
 
@@ -175,6 +181,28 @@ cat(sprintf("PA measures filtered: %s.\n", str(setdiff( allMeasures, levels(fact
 
 cat(sprintf("Restricted measures: %s (%d rows).\n", str(restrictedMeasures),nrow(df3)))
 cat(sprintf("PA measures filtered: %s.\n", str(setdiff( allMeasures, levels(factor(df3$Measure))))))
+
+
+df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha == 0.05 & gamma == 0.05)
+df$power <- NULL
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(len, k, AN, BN, CN, DN, Hamman, Jaccard, Russel, sdAN, sdBN, sdCN, sdDN)
+df <- df %>% arrange( k, factor(len))
+
+df_sci <- df %>%
+  mutate(
+    across(
+      where(is.numeric),
+      ~ num(.x, notation = "sci", sigfig = 4)
+    )
+  )
+
+print(df_sci, n = Inf)
 
 #
 # stampa 3 grafici per ciascun valore di alpha
@@ -186,12 +214,12 @@ for( a in c( 0.01, 0.05, 0.10)) { # alpha values
   MaxT1 <- switch( sprintf("%.2f", a), "0.01" = 0.050, "0.05" = 0.150, "0.10" = 0.3) # fattore di amplificazione del valore di T1
   cat(sprintf("%.3f - %.3f\n", a, MaxT1))
 
-  # grafico solo 4 misure
-  dff <- filter(df1, alpha == a & gamma == 0.10 & Model == AM) # T1 Error Check does not depend on gamma and Alternate Model
+  # grafico solo 3 misure D2, Hamman e Jaccard
+  dff <- filter(df4, alpha == a & gamma == 0.10 & Model == AM) # T1 Error Check does not depend on gamma and Alternate Model
 
   # dff$Measure <- factor(dff$Measure, levels = mainMeasures)
   dff$k <- factor(dff$k)
-  dff$Measure <- factor(dff$Measure, levels = mainMeasures)
+  dff$Measure <- factor(dff$Measure, levels = plotT1)
 
   # Grafico Type I main misure
   sp <- ggplot( dff, aes( x = len, y = T1, alpha=0.8)) +
@@ -200,7 +228,8 @@ for( a in c( 0.01, 0.05, 0.10)) { # alpha values
                   labels=c("10E3", "", "10E5", "", "10E7"), limits = c(1000, 10000000)) +
     scale_y_continuous(name = "T1 Error", limits = c(0, MaxT1)) +
     geom_hline(yintercept = a, linetype="dashed", color = "black") +
-    facet_grid( rows = vars( k), cols = vars( Measure),  labeller = plot_labeller) +
+    facet_grid( rows = vars( k), cols = vars( Measure),  labeller = labeller(
+      riga = plot_labeller, colonna = label_both )) +
     theme_bw() + theme(strip.text.x = element_text( size = 8, angle = 0),
                        axis.text.x = element_text( size = rel( 0.7), angle = 45, hjust=1),
                        axis.text.y = element_text( size = rel( 0.7)),
