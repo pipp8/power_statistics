@@ -16,7 +16,7 @@ setwd("~/Universita/Src/IdeaProjects/power_statistics/data/PresentAbsent/uniform
 # dfFilename <- "PresentAbsent-Power+T1.RDS"
 # csvFilename <- 'PresentAbsentData-all.csv'
 # nullModel <- 'Uniform'
-dfFilename <- "PresentAbsentEC-Power+T1-uniform.RDS"
+dfFilename <- "PresentAbsentEC-Power+T1-uniform,32.RDS"
 # csvFilename <- 'PresentAbsentECData.csv'
 csvFilename <- "PresentAbsentData-uniform-32-1000-20260920-1948.csv"
 nullModel <- 'ShuffledEColi'
@@ -99,8 +99,10 @@ write( "Len, K, Measure, Gamma, Alpha, Threshold\n", file = "Threshold=1.csv", a
 resultsDF <- data.frame( Measure = character(),  Model = character(), len = numeric(), gamma = double(),
                          k = numeric(), alpha=double(), threshold = double(),
                          power = double(), T1 = double(),
-                         AN = numeric(), BN = numeric(), CN = numeric(), DN = numeric(),
-                         sdAN = numeric(), sdBN = numeric(), sdCN = numeric(), sdDN = numeric(),
+                         avnmAN = numeric(), avnmBN = numeric(), avnmCN = numeric(), avnmDN = numeric(),
+                         sdnmAN = numeric(), sdnmBN = numeric(), sdnmCN = numeric(), sdnmDN = numeric(),
+                         avamAN = numeric(), avamBN = numeric(), avamCN = numeric(), avamDN = numeric(),
+                         sdamAN = numeric(), sdamBN = numeric(), sdamCN = numeric(), sdamDN = numeric(),
                          stringsAsFactors=FALSE)
 
 for( len in lengths) {
@@ -134,7 +136,10 @@ for( len in lengths) {
 
             resultsDF[nrow( resultsDF)+1,] <- list(mes, altMod, len, g, kv, alpha, threshold, power, T1,
                                                    mean(nm$A/nm$N), mean(nm$B/nm$N), mean(nm$C/nm$N), mean(nm$D/nm$N),
-                                                   sd(nm$A/nm$N), sd(nm$B/nm$N), sd(nm$C/nm$N), sd(nm$D/nm$N))
+                                                   sd(nm$A/nm$N), sd(nm$B/nm$N), sd(nm$C/nm$N), sd(nm$D/nm$N),
+                                                   mean(am$A/am$N), mean(am$B/am$N), mean(am$C/am$N), mean(am$D/am$N),
+                                                   sd(am$A/am$N), sd(am$B/am$N), sd(am$C/am$N), sd(am$D/am$N)
+            )
           }
         }
       }

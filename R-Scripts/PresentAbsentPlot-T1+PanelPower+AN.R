@@ -184,25 +184,60 @@ cat(sprintf("PA measures filtered: %s.\n", str(setdiff( allMeasures, levels(fact
 
 
 df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha == 0.05 & gamma == 0.05)
-df$power <- NULL
+df$power <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
 df$threshold <-NULL
 df$lenFac <- NULL
 df$k <- factor(df$k)
 df$len <- factor(df$len)
 
 df <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
-df <- df %>% select(len, k, AN, BN, CN, DN, Hamman, Jaccard, Russel, sdAN, sdBN, sdCN, sdDN)
+df <- df %>% select(len, k, Hamman, Jaccard, Russel, avnmAN, avnmBN, avnmCN, avnmDN, sdnmAN, sdnmBN, sdnmCN, sdnmDN)
 df <- df %>% arrange( k, factor(len))
 
-df_sci <- df %>%
-  mutate(
-    across(
-      where(is.numeric),
-      ~ num(.x, notation = "sci", sigfig = 4)
-    )
-  )
+# df_sci <- df %>%
+#   mutate(
+#     across(
+#       where(is.numeric),
+#       ~ num(.x, notation = "sci", sigfig = 4)
+#     )
+#   )
+# print(df_sci, n = Inf)
 
-print(df_sci, n = Inf)
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE) |>
+  kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 8)
+
+# ------------------ valori dell Alternative model -----------------------------
+
+df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha == 0.05 & gamma == 0.05)
+df$power <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(len, k, Hamman, Jaccard, Russel, avamAN, avamBN, avamCN, avamDN, sdamAN, sdamBN, sdamCN, sdamDN)
+df <- df %>% arrange( k, factor(len))
+
+# df_sci <- df %>%
+#   mutate(
+#    across(
+#      where(is.numeric),
+#      ~ num(.x, notation = "sci", sigfig = 4)
+#    )
+#  )
+# print(df_sci, n = Inf)
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE) |>
+  kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 8)
 
 #
 # stampa 3 grafici per ciascun valore di alpha
