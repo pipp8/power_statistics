@@ -92,6 +92,10 @@ col <- colnames(df)
 measures <- c(col[11:25], col[27], col[31], col[35], col[38], col[40], col[41])
 altModels <-levels(df$model)[1:2]
 
+rawDataFile <- "PresentAbsent-RawData.RDS"
+cat(sprintf("Saving raw data in %s", rawDataFile))
+saveRDS(df, rawDataFile)
+
 alphaValues <- c( 0.01, 0.05, 0.10)
 
 write( "Len, K, Measure, Gamma, Alpha, Threshold\n", file = "Threshold=1.csv", append = FALSE)
@@ -103,7 +107,10 @@ resultsDF <- data.frame( Measure = character(),  Model = character(), len = nume
                          sdnmAN = numeric(), sdnmBN = numeric(), sdnmCN = numeric(), sdnmDN = numeric(),
                          avamAN = numeric(), avamBN = numeric(), avamCN = numeric(), avamDN = numeric(),
                          sdamAN = numeric(), sdamBN = numeric(), sdamCN = numeric(), sdamDN = numeric(),
+                         avT1AN = numeric(), avT1BN = numeric(), avT1CN = numeric(), avT1DN = numeric(),
+                         sdT1AN = numeric(), sdT1BN = numeric(), sdT1CN = numeric(), sdT1DN = numeric(),
                          stringsAsFactors=FALSE)
+
 
 for( len in lengths) {
   cat(sprintf("len = %d\n", len))
@@ -138,7 +145,9 @@ for( len in lengths) {
                                                    mean(nm$A/nm$N), mean(nm$B/nm$N), mean(nm$C/nm$N), mean(nm$D/nm$N),
                                                    sd(nm$A/nm$N), sd(nm$B/nm$N), sd(nm$C/nm$N), sd(nm$D/nm$N),
                                                    mean(am$A/am$N), mean(am$B/am$N), mean(am$C/am$N), mean(am$D/am$N),
-                                                   sd(am$A/am$N), sd(am$B/am$N), sd(am$C/am$N), sd(am$D/am$N)
+                                                   sd(am$A/am$N), sd(am$B/am$N), sd(am$C/am$N), sd(am$D/am$N),
+                                                   mean(nmT1$A/nmT1$N), mean(nmT1$B/nmT1$N), mean(nmT1$C/nmT1$N), mean(nmT1$D/nmT1$N),
+                                                   sd(nmT1$A/nmT1$N), sd(nmT1$B/nmT1$N), sd(nmT1$C/nmT1$N), sd(nmT1$D/nmT1$N)
             )
           }
         }

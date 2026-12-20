@@ -6,7 +6,8 @@ library(stringr)
 library(RColorBrewer)
 library(ggplot2)
 library(r2r)
-
+library(knitr)
+library(kableExtra)
 
 
 ###### DESCRIPTION
@@ -108,20 +109,22 @@ measure_names <- function( measure) {
 }
 
 # misure di riferimento
-l1 <- c("D2", "Euclidean")
-# misure analizzate
-l2 <- c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel")
-# misure dominate da A e D (B e C diventano irrilevanti)
-l3 <- c("Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
+MeasuresCountBased <- c("D2", "Euclidean")
+# misure dominate solo da A (A/N)
+MeasuresAN <-  c("Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai", "Russel")
+# misure dominate da A e D ((A+D)/N,  B e C diventano irrilevanti)
+MeasuresAD <-  c("Hamman", "Hamming", "Matching", "Sneath", "Tanimoto")
 # misure escluse dal calcolo
 l4 <- c("Anderberg", "Gower", "Yule", "Mash.distance.1000.", "Mash.distance.10000.", "Mash.distance.100000.")
 
 # riordina la lista delle misure
 # sortedMeasures <- c(l1, l2, l3)
-mainMeasures <- c(l1, "Jaccard")
+mainMeasures <- c(MeasuresCountBased, "Jaccard")
 mainPAMeasures <- c( "Hamman", "Jaccard", "Russel")
 restrictedMeasures <- c("D2", "Antidice", "Dice", "Jaccard", "Kulczynski", "Ochiai")
-PAMeasures <- c(l2, l3)
+PAMeasures <- c(MeasuresAN, MeasuresAD)
+allMeasures <- c(MeasuresCountBased, MeasuresAN, MeasuresAD)
+
 xWidth <- 1.5 # larghezza di una singola colonna del pannello
 yHeight <- 13 # altezza di tutti i grafici
 deltaWidth <- 0.3 # incremento width x misura per eventuali y-axis header
@@ -159,7 +162,7 @@ lengths <- levels(factor(dfAll$len))
 measures <- levels(factor(dfAll$Measure))
 altModels <- levels(dfAll$Model)[1:2]
 
-allMeasures <- levels(dfAll$Measure)
+allExperiment <- levels(dfAll$Measure)
 
 # escludiamo le misure: euclidean norm, anderberg, gowel , phi e yule. 15120 -> 10800 observations
 # df <- filter( df, Measure != "Anderberg" & Measure != "Gower" & Measure != "Phi" & Measure != "Yule" &
@@ -170,74 +173,295 @@ df1 <- filter( dfAll, Measure %in% mainMeasures) # solo le 4 misure
 df2 <- filter( dfAll, Measure %in% PAMeasures) # solo le misure Present Absent
 df3 <- filter( dfAll, Measure %in% restrictedMeasures)
 
-plotT1 <- c( "D2", mainPAMeasures)
-df4 <- filter( dfAll, Measure %in% plotT1)
+df4 <- filter( dfAll, Measure %in% allMeasures)
 
 cat(sprintf("4 misure: %s (%d rows).\n", str(mainMeasures),nrow(df1)))
-cat(sprintf("4 misure filtered: %s.\n", str(setdiff( allMeasures, levels(factor(df1$Measure))))))
+cat(sprintf("4 misure filtered: %s.\n", str(setdiff( allExperiment, levels(factor(df1$Measure))))))
 
 cat(sprintf("PA measures: %s (%d rows).\n", str(PAMeasures),nrow(df2)))
-cat(sprintf("PA measures filtered: %s.\n", str(setdiff( allMeasures, levels(factor(df2$Measure))))))
+cat(sprintf("PA measures filtered: %s.\n", str(setdiff( allExperiment, levels(factor(df2$Measure))))))
 
 cat(sprintf("Restricted measures: %s (%d rows).\n", str(restrictedMeasures),nrow(df3)))
-cat(sprintf("PA measures filtered: %s.\n", str(setdiff( allMeasures, levels(factor(df3$Measure))))))
+cat(sprintf("PA measures filtered: %s.\n", str(setdiff( allExperiment, levels(factor(df3$Measure))))))
 
 
-df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha == 0.05 & gamma == 0.05)
+#
+# -------------------- tabelle per T1 -----------------------------------
+#
+#  prima valori A/N, B/N, ... per NM, AM (Motif-repl) e NM-T1, alpha = 0.05
+#
+alphaValue <- 0.05
+df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha == alphaValue & gamma == 0.05)
 df$power <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
 df$threshold <-NULL
 df$lenFac <- NULL
 df$k <- factor(df$k)
 df$len <- factor(df$len)
 
-df <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
-df <- df %>% select(len, k, Hamman, Jaccard, Russel, avnmAN, avnmBN, avnmCN, avnmDN, sdnmAN, sdnmBN, sdnmCN, sdnmDN)
+dfTot <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
+df <- dfTot %>% select(len, k, Hamman, Jaccard, Russel, avnmAN, avnmBN, avnmCN, avnmDN)
 df <- df %>% arrange( k, factor(len))
-
-# df_sci <- df %>%
-#   mutate(
-#     across(
-#       where(is.numeric),
-#       ~ num(.x, notation = "sci", sigfig = 4)
-#     )
-#   )
-# print(df_sci, n = Inf)
 
 df_fmt <- df
 num <- sapply(df_fmt, is.numeric)
 df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
 
-kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE) |>
-  kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 8)
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori di T1 $\\alpha = %.2f$ e valori medi di A/N, B/N, C/N, D/N per il modello Null Model. Standard deviation negligible.", alphaValue),
+      label = "t10avNM",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 7)
+cat("\n\n")
 
-# ------------------ valori dell Alternative model -----------------------------
 
-df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha == 0.05 & gamma == 0.05)
+df <- dfTot %>% select(len, k, Hamman, Jaccard, Russel, avT1AN, avT1BN, avT1CN, avT1DN)
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+  caption = sprintf("Valori di T1 $\\alpha = %.2f$ e valori medi di A/N, B/N, C/N, D/N per il modello Uniform-T1. Standard deviation negligible.", alphaValue),
+  label = "t10avNMT1",) |>
+kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 7)
+cat("\n\n")
+
+
+# ------------------  alpha == 0.01 -------------------------------
+alphaValue <- 0.01
+df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha ==  alphaValue & gamma == 0.05)
 df$power <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
 df$threshold <-NULL
 df$lenFac <- NULL
 df$k <- factor(df$k)
 df$len <- factor(df$len)
 
-df <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
-df <- df %>% select(len, k, Hamman, Jaccard, Russel, avamAN, avamBN, avamCN, avamDN, sdamAN, sdamBN, sdamCN, sdamDN)
+dfTot <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
+df <- dfTot %>% select(len, k, Hamman, Jaccard, Russel, avnmAN, avnmBN, avnmCN, avnmDN)
 df <- df %>% arrange( k, factor(len))
-
-# df_sci <- df %>%
-#   mutate(
-#    across(
-#      where(is.numeric),
-#      ~ num(.x, notation = "sci", sigfig = 4)
-#    )
-#  )
-# print(df_sci, n = Inf)
 
 df_fmt <- df
 num <- sapply(df_fmt, is.numeric)
 df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
 
-kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE) |>
-  kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 8)
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+  caption = sprintf("Valori di T1 $\\alpha = %.2f$ per le 3 principali misure present/absent. Standard deviation negligible.", alphaValue),
+  label = "t1001MainMeasures",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 7)
+cat("\n\n")
+
+# ------------------  alpha == 0.10 -------------------------------
+alphaValue <- 0.10
+df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha == alphaValue & gamma == 0.05)
+df$power <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+dfTot <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
+df <- dfTot %>% select(len, k, Hamman, Jaccard, Russel, avnmAN, avnmBN, avnmCN, avnmDN)
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori di T1 $\\alpha = %.2f$ per le 3 principali misure present/absent. Standard deviation negligible.", alphaValue),
+      label = "t1010MainMeasures",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 7)
+cat("\n\n")
+
+
+# ------------------------ valori T1 misure Jaccard like, alpha == 0.05 -----------------------------
+alphaValue <- 0.05
+df <- filter(dfAll, Measure %in% MeasuresAN & Model == "MotifRepl-U" & alpha == alphaValue & gamma == 0.05)
+df$power <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+dfTot <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
+df <- dfTot %>% select(len, k, all_of(MeasuresAN))
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori di T1 $\\alpha = %.2f$ per le misure simili ad Jaccard. Standard deviation negligible.", alphaValue),
+      label = "t1005JaccardLike",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 7)
+cat("\n\n")
+
+# ------------------------ valori T1 misure Hamman like, alpha == 0.05 -----------------------------
+alphaValue <- 0.05
+df <- filter(dfAll, Measure %in% MeasuresAD & Model == "MotifRepl-U" & alpha == alphaValue & gamma == 0.05)
+df$power <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+dfTot <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
+df <- dfTot %>% select(len, k, all_of(MeasuresAD))
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori di T1 $\\alpha = %.2f$ per le misure simili ad Hamman. Standard deviation negligible.", alphaValue),
+      label = "t1005HammanLike",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 7)
+cat("\n\n")
+
+# ------------------------ valori T1 misure count based -----------------------------
+alphaValue <- 0.05
+df <- filter(dfAll, Measure %in% MeasuresCountBased & Model == "MotifRepl-U" & alpha == alphaValue & gamma == 0.05)
+df$power <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+dfTot <- df %>% pivot_wider( names_from = Measure, values_from = T1) # aggiunge le colonne una per ciascuna misura
+df <- dfTot %>% select(len, k, all_of(MeasuresCountBased))
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori di T1 $\\alpha = %.2f$ per le misure countbased. Standard deviation negligible.", alphaValue),
+      label = "t1005D2",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 7)
+cat("\n\n")
+
+
+# ------------------ valori dell' Alternative Model: Motif Replace -----------------------------
+
+alphaValue <- 0.05
+df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "MotifRepl-U" & alpha == alphaValue & gamma == 0.05)
+df$T1 <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = power) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(len, k, Hamman, Jaccard, Russel, avamAN, avamBN, avamCN, avamDN)
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori della Power con $\\alpha = %.2f$ e $\\gamma = 0.05$ per le tre misure Present Absent e valori medi di A/N, B/N, C/N, D/N per il modello Motif Replace.", alphaValue),
+      label = "powPAMRa05",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 8)
+
+cat("\n\n")
+
+
+# ------------------ valori dell' Alternative Model: Pattern Transfer -----------------------------
+
+alphaValue <- 0.05
+df <- filter(dfAll, Measure %in% mainPAMeasures & Model == "PatTransf-U" & alpha == alphaValue & gamma == 0.05)
+df$T1 <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = power) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(len, k, Hamman, Jaccard, Russel, avamAN, avamBN, avamCN, avamDN)
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori della Power con $\\alpha = %.2f$ e $\\gamma = 0.05$ per le tre misure Present Absent e valori medi di A/N, B/N, C/N, D/N per il modello Pattern Transfer.", alphaValue),
+      label = "powPAPTa05",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 8)
+
+cat("\n\n")
+
+
+# ------------------ valori dell' Alternative Model: Motif Replace per le misure count-based -------------------------
+
+alphaValue <- 0.05
+df <- filter(dfAll, Measure %in% MeasuresCountBased & Model == "MotifRepl-U" & alpha == alphaValue & gamma == 0.05)
+df$T1 <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = power) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(len, k, D2, Euclidean)
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori della Power con $\\alpha = %.2f$ e $\\gamma = 0.05$ per le 2 misure Count-Based per il modello Motif Replace.", alphaValue),
+      label = "powD2MRa05",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 8)
+
+cat("\n\n")
+
+
+# ------------------ valori dell' Alternative Model: Pattern Transfer per le misure count-based ----------------------
+
+alphaValue <- 0.05
+df <- filter(dfAll, Measure %in% MeasuresCountBased & Model == "PatTransf-U" & alpha == alphaValue & gamma == 0.05)
+df$T1 <- NULL  # rimuove i valori che impedirebbero la pivot_wider()
+df$threshold <-NULL
+df$lenFac <- NULL
+df$k <- factor(df$k)
+df$len <- factor(df$len)
+
+df <- df %>% pivot_wider( names_from = Measure, values_from = power) # aggiunge le colonne una per ciascuna misura
+df <- df %>% select(len, k, D2, Euclidean)
+df <- df %>% arrange( k, factor(len))
+
+df_fmt <- df
+num <- sapply(df_fmt, is.numeric)
+df_fmt[num] <- lapply(df_fmt[num], function(x) formatC(x, format = "e", digits = 3))
+
+
+kable(df_fmt, format = "latex", booktabs = TRUE, row.names = FALSE,
+      caption = sprintf("Valori della Power con $\\alpha = %.2f$ e $\\gamma = 0.05$ per le 2 misure Count-Based per il modello Pattern Transfer.", alphaValue),
+      label = "powD2PTa05",) |>
+  kable_styling(font_size = 7)
+# kable_styling(latex_options = c("scale_down", "hold_position"), font_size = 8)
+
+cat("\n\n")
+
 
 #
 # stampa 3 grafici per ciascun valore di alpha
@@ -250,11 +474,11 @@ for( a in c( 0.01, 0.05, 0.10)) { # alpha values
   cat(sprintf("%.3f - %.3f\n", a, MaxT1))
 
   # grafico solo 3 misure D2, Hamman e Jaccard
-  dff <- filter(df4, alpha == a & gamma == 0.10 & Model == AM) # T1 Error Check does not depend on gamma and Alternate Model
+  dff <- filter(df4, Measure %in% mainPAMeasures & alpha == a & gamma == 0.10 & Model == AM) # T1 Error Check does not depend on gamma and Alternate Model
 
   # dff$Measure <- factor(dff$Measure, levels = mainMeasures)
   dff$k <- factor(dff$k)
-  dff$Measure <- factor(dff$Measure, levels = plotT1)
+  dff$Measure <- factor(dff$Measure, levels = mainPAMeasures)
 
   # Grafico Type I main misure
   sp <- ggplot( dff, aes( x = len, y = T1, alpha=0.8)) +
@@ -278,11 +502,12 @@ for( a in c( 0.01, 0.05, 0.10)) { # alpha values
   dev.off() #only 129kb in size
   totPrinted <- totPrinted + 1
 
-  # Grafico Type I solo misure present Absent
-  dff <- filter(df2, df2$alpha == a & df2$gamma == 0.10 & df2$Model == AM) # T1 Error Check does not depend on gamma and Alternate Model
+  # Grafico Type I per tutte le  misure
+  dff <- filter(df4, alpha == a & gamma == 0.10 & Model == AM) # T1 Error Check does not depend on gamma and Alternate Model
 
-  # dff$Measure <- factor(dff$Measure, levels = PAMeasures)
+  dff$Measure <- factor(dff$Measure, levels = allMeasures)
   dff$k <- factor(dff$k)
+  nMes <- length(levels(factor(dff$Measure)))
 
   sp <- ggplot( dff, aes( x = len, y = T1, alpha=0.8)) +
     geom_point( aes( color = k), alpha = 0.8, size = 1.5) +
@@ -300,7 +525,7 @@ for( a in c( 0.01, 0.05, 0.10)) { # alpha values
   # ggtitle( am)
 
   outfname <- sprintf( "%s/T1Box-AllMeasures-A=%.2f.pdf", dirname, a)
-  ggsave( outfname, device = png(), width = length(restrictedMeasures) * xWidth + 2 * deltaWidth, height = yHeight, units = "cm", dpi = 300)
+  ggsave( outfname, device = png(), width = nMes * xWidth + 2 * deltaWidth, height = yHeight, units = "cm", dpi = 300)
 
   # print( sp)
   dev.off() #only 129kb in size
@@ -471,87 +696,87 @@ if (nrow(dff) != 40) {
 }
 dff$k <- factor(dff$k)
 
-sp <- ggplot( dff, aes( x = len, y = nmDensity, alpha=0.8)) +
-  geom_point( aes( color = k), alpha = 0.8, size = 1.8) +
-  scale_x_log10(name = NULL, breaks=c(1000, 10000, 100000, 1000000, 10000000),
-                labels=c("10E3", "10E4", "10E5", "10E6", "10E7"), limits = c(1000, 10000000)) +
-  scale_y_continuous(name = "Null Model A/N mean value", limits = c(0, 1), labels=c("0", "0.5", "1"), breaks = c(0, 0.5, 1)) +
-  facet_grid( rows = vars( k), labeller = plot_labeller) +
-  theme_bw() + theme(strip.text.x = element_text( size = 8, angle = 70),
-                     strip.text.y = element_text( size = 10),
-                     axis.text.x = element_text( size = rel( 1), angle = 45, hjust=1),
-                     axis.text.y = element_text( size = rel( 1)),
-                     legend.position = "none",
-                     panel.spacing=unit(0.1, "lines")) +
-  guides(colour = guide_legend(override.aes = list(size=3)))
-# ggtitle( am)
-
-# dev.new(width = 9, height = 6)
-# print(sp)
-outfname <- sprintf( "%s/Panel-NullModel-ANAnalysis.pdf", dirname)
-ggsave( outfname, device = png(), width = 6, height = 9, units = "in", dpi = 300)
-dev.off() #only 129kb in size
-totPrinted <- totPrinted + 1
-
-
-for (am in levels(factor(df1$Model))) {
-  # indipendente da alpha ma prendiamo tutti i gamma
-  # uguale per tutte le misure present absent (ne scegliamo una a caso == Jaccard)
-  dff <- filter(df1, Measure == "Jaccard" & Model == am & alpha == 0.05 )
-  #
-  # ne restano 5 (len) x 8 (k) x 3 (gamma) = 120 valori
-  #
-  if (nrow(dff) != 120) {
-    stop("Errore nei dati input")
-  }
-  dff$k <- factor(dff$k)
-  yTitle = sprintf("%s Model A/N mean value", am)
-
-  sp <- ggplot( dff, aes( x = len, y = amDensity, alpha=0.8)) +
-    geom_point( aes( color = k), alpha = 0.8, size = 1.8) +
-    scale_x_log10(name = NULL, breaks=c(1000, 10000, 100000, 1000000, 10000000),
-                  labels=c("10E3", "10E4", "10E5", "10E6", "10E7"), limits = c(1000, 10000000)) +
-    scale_y_continuous(name = yTitle, limits = c(0, 1), labels=c("0", "0.5", "1"), breaks = c(0, 0.5, 1)) +
-    facet_grid( rows = vars( k), cols = vars( gamma), labeller = plot_labeller) +
-    theme_bw() + theme(strip.text.x = element_text( size = 10, angle = 00),
-                       strip.text.y = element_text( size = 10),
-                       axis.text.x = element_text( size = rel( 1), angle = 45, hjust=1),
-                       axis.text.y = element_text( size = rel( 1)),
-                       legend.position = "none",
-                       panel.spacing=unit(0.1, "lines")) +
-    guides(colour = guide_legend(override.aes = list(size=3)))
-  # ggtitle( am)
-
-  # dev.new(width = 9, height = 6)
-  # print(sp)
-  outfname <- sprintf( "%s/Panel-%s-ANAvAnalysis.pdf", dirname, am)
-  ggsave( outfname, device = png(), width = 6, height = 9, units = "in", dpi = 300)
-  dev.off() #only 129kb in size
-  totPrinted <- totPrinted + 1
-
-  sp <- ggplot( dff, aes( x = len, y = nmSD, alpha=0.8)) +
-    geom_point( aes( color = k), alpha = 0.8, size = 1.8) +
-    scale_x_log10(name = NULL, breaks=c(1000, 10000, 100000, 1000000, 10000000),
-                  labels=c("10E3", "10E4", "10E5", "10E6", "10E7"), limits = c(1000, 10000000)) +
-    scale_y_continuous(name = "Standard Deviation Null Model A/N") +
-    facet_grid( rows = vars( k), labeller = plot_labeller, scales = "free_y") +
-    theme_bw() + theme(strip.text.x = element_text( size = 10, angle = 00),
-                       strip.text.y = element_text( size = 10),
-                       axis.text.x = element_text( size = rel( 1), angle = 45, hjust=1),
-                       axis.text.y = element_text( size = rel( 1)),
-                       legend.position = "none",
-                       panel.spacing=unit(0.1, "lines")) +
-    guides(colour = guide_legend(override.aes = list(size=3)))
-  # ggtitle( am)
-
-  # dev.new(width = 9, height = 6)
-  # print(sp)
-  outfname <- sprintf( "%s/Panel-NullModel-ANSDAnalysis.pdf", dirname)
-  ggsave( outfname, device = png(), width = 6, height = 9, units = "in", dpi = 300)
-  dev.off() #only 129kb in size
-
-  totPrinted <- totPrinted + 1
-}
+# sp <- ggplot( dff, aes( x = len, y = nmDensity, alpha=0.8)) +
+#   geom_point( aes( color = k), alpha = 0.8, size = 1.8) +
+#   scale_x_log10(name = NULL, breaks=c(1000, 10000, 100000, 1000000, 10000000),
+#                 labels=c("10E3", "10E4", "10E5", "10E6", "10E7"), limits = c(1000, 10000000)) +
+#   scale_y_continuous(name = "Null Model A/N mean value", limits = c(0, 1), labels=c("0", "0.5", "1"), breaks = c(0, 0.5, 1)) +
+#   facet_grid( rows = vars( k), labeller = plot_labeller) +
+#   theme_bw() + theme(strip.text.x = element_text( size = 8, angle = 70),
+#                      strip.text.y = element_text( size = 10),
+#                      axis.text.x = element_text( size = rel( 1), angle = 45, hjust=1),
+#                      axis.text.y = element_text( size = rel( 1)),
+#                      legend.position = "none",
+#                      panel.spacing=unit(0.1, "lines")) +
+#   guides(colour = guide_legend(override.aes = list(size=3)))
+# # ggtitle( am)
+#
+# # dev.new(width = 9, height = 6)
+# # print(sp)
+# outfname <- sprintf( "%s/Panel-NullModel-ANAnalysis.pdf", dirname)
+# ggsave( outfname, device = png(), width = 6, height = 9, units = "in", dpi = 300)
+# dev.off() #only 129kb in size
+# totPrinted <- totPrinted + 1
+#
+#
+# for (am in levels(factor(df1$Model))) {
+#   # indipendente da alpha ma prendiamo tutti i gamma
+#   # uguale per tutte le misure present absent (ne scegliamo una a caso == Jaccard)
+#   dff <- filter(df1, Measure == "Jaccard" & Model == am & alpha == 0.05 )
+#   #
+#   # ne restano 5 (len) x 8 (k) x 3 (gamma) = 120 valori
+#   #
+#   if (nrow(dff) != 120) {
+#     stop("Errore nei dati input")
+#   }
+#   dff$k <- factor(dff$k)
+#   yTitle = sprintf("%s Model A/N mean value", am)
+#
+#   sp <- ggplot( dff, aes( x = len, y = amDensity, alpha=0.8)) +
+#     geom_point( aes( color = k), alpha = 0.8, size = 1.8) +
+#     scale_x_log10(name = NULL, breaks=c(1000, 10000, 100000, 1000000, 10000000),
+#                   labels=c("10E3", "10E4", "10E5", "10E6", "10E7"), limits = c(1000, 10000000)) +
+#     scale_y_continuous(name = yTitle, limits = c(0, 1), labels=c("0", "0.5", "1"), breaks = c(0, 0.5, 1)) +
+#     facet_grid( rows = vars( k), cols = vars( gamma), labeller = plot_labeller) +
+#     theme_bw() + theme(strip.text.x = element_text( size = 10, angle = 00),
+#                        strip.text.y = element_text( size = 10),
+#                        axis.text.x = element_text( size = rel( 1), angle = 45, hjust=1),
+#                        axis.text.y = element_text( size = rel( 1)),
+#                        legend.position = "none",
+#                        panel.spacing=unit(0.1, "lines")) +
+#     guides(colour = guide_legend(override.aes = list(size=3)))
+#   # ggtitle( am)
+#
+#   # dev.new(width = 9, height = 6)
+#   # print(sp)
+#   outfname <- sprintf( "%s/Panel-%s-ANAvAnalysis.pdf", dirname, am)
+#   ggsave( outfname, device = png(), width = 6, height = 9, units = "in", dpi = 300)
+#   dev.off() #only 129kb in size
+#   totPrinted <- totPrinted + 1
+#
+#   sp <- ggplot( dff, aes( x = len, y = nmSD, alpha=0.8)) +
+#     geom_point( aes( color = k), alpha = 0.8, size = 1.8) +
+#     scale_x_log10(name = NULL, breaks=c(1000, 10000, 100000, 1000000, 10000000),
+#                   labels=c("10E3", "10E4", "10E5", "10E6", "10E7"), limits = c(1000, 10000000)) +
+#     scale_y_continuous(name = "Standard Deviation Null Model A/N") +
+#     facet_grid( rows = vars( k), labeller = plot_labeller, scales = "free_y") +
+#     theme_bw() + theme(strip.text.x = element_text( size = 10, angle = 00),
+#                        strip.text.y = element_text( size = 10),
+#                        axis.text.x = element_text( size = rel( 1), angle = 45, hjust=1),
+#                        axis.text.y = element_text( size = rel( 1)),
+#                        legend.position = "none",
+#                        panel.spacing=unit(0.1, "lines")) +
+#     guides(colour = guide_legend(override.aes = list(size=3)))
+#   # ggtitle( am)
+#
+#   # dev.new(width = 9, height = 6)
+#   # print(sp)
+#   outfname <- sprintf( "%s/Panel-NullModel-ANSDAnalysis.pdf", dirname)
+#   ggsave( outfname, device = png(), width = 6, height = 9, units = "in", dpi = 300)
+#   dev.off() #only 129kb in size
+#
+#   totPrinted <- totPrinted + 1
+# }
 
 cat(sprintf("%d plot printed", totPrinted))
 

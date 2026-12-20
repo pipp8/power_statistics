@@ -2,6 +2,7 @@ library(rjson)
 library(ggplot2)
 library(stringr)
 library(dplyr)
+library(tidyr)
 library(RColorBrewer)
 
 
@@ -98,10 +99,10 @@ if (!file.exists(dfFilename)) {
   # dati$k = factor(dati$k)
 
 
-  ll = levels(factor(dati$gamma))
-  gValues = as.double(ll[2:length(ll)])
-  kValues = as.integer(levels(factor(dati$k)))
-  lengths = as.integer(levels(factor(dati$seqLen)))
+  ll <- levels(factor(dati$gamma))
+  gValues <- as.double(ll[2:length(ll)])
+  kValues <- as.integer(levels(factor(dati$k)))
+  lengths <- as.integer(levels(factor(dati$seqLen)))
   col <- colnames(dati)
   measures <- c(col[11:25], col[27], col[31], col[35])
 
@@ -118,12 +119,55 @@ xWidth <- 1.5 # larghezza di una singola colonna del pannello
 yHeight <- 13 # altezza di tutti i grafici
 deltaWidth <- 0.3 # incremento width x misura per eventuali y-axis header
 
-altModels = levels(dati$model)[1:2]
+altModels <- levels(dati$model)[1:2]
 
 alphaValues <- c( 0.01, 0.05, 0.10)
 
-dati$kf = factor(dati$k)
-dati$lf = factor(dati$seqLen)
+dati$kf <- factor(dati$k)
+dati$lf <- factor(dati$seqLen)
+
+df <-  filter(dati, dati$model == nullModel)
+df$AN <- df$A / df$N
+df$BN <- df$B / df$N
+df$CN <- df$C / df$N
+df$DN <- df$D / df$N
+df$k  <- factor(df$k)
+
+df <- df %>%
+  select(seqLen, k, AN, BN, CN, DN) %>%
+  arrange(k, factor(seqLen))
+
+df_long <- df %>%
+  pivot_longer(cols = c(AN, BN, CN, DN),
+               names_to = "rapporto",
+               values_to = "valore") %>%
+  mutate(
+    seqLen      = factor(seqLen, levels = sort(unique(seqLen))),
+    rapporto = factor(rapporto,
+                      levels = c("AN", "BN", "CN", "DN"),
+                      labels = c("A/N", "B/N", "C/N", "D/N"))
+  )
+
+sp <- ggplot(df_long, aes(x = seqLen, y = valore, alpha = 0.8, fill = k)) +
+  geom_boxplot(aes( color = k), alpha = 0.7, outlier.size = 0.3, width=0.4) +
+  facet_grid(k ~ rapporto, labeller = labeller(k = label_both)) +
+  scale_x_discrete(name = NULL, #breaks=c(1000, 10000, 100000, 1000000, 10000000),
+                 labels = c("10E3", "10E4", "10E5", "10E6", "10E7")) +
+  theme_bw() +
+  theme(strip.text.x = element_text( size = 8),
+        axis.text.x = element_text( size = rel( 0.8)),
+        axis.text.y = element_text( size = rel( 0.8)),
+        axis.title.y = element_blank(),
+        panel.spacing = unit(0.1, "lines"),
+        legend.position = "none") +
+  guides(colour = guide_legend(override.aes = list(size=1)))
+
+# print(sp)
+outfname <- sprintf( "%s/PanelABCDN.png", dirname)
+ggsave( outfname, plot = sp, device = png(), width = xWidth * 12 + 2 * deltaWidth, height = yHeight, units = "cm", dpi = 300)
+dev.off() #only 129kb in size
+
+
 
 NM <- filter(dati, dati$model == nullModel) # tutte le misure per uno specifico AM e valore di alpha
 dff <- filter(dati, dati$model != T1Model & dati$model != nullModel) # tutte le misure per uno specifico AM e valore di alpha
@@ -225,6 +269,7 @@ sp <- ggplot( NM, aes(x = lf, y = A/N, alpha=0.8)) +
                             legend.position = "none",
                             panel.spacing = unit(0.1, "lines")) +
       guides(colour = guide_legend(override.aes = list(size=1)))
+
 # ggtitle( am)
 
 # dev.new(width = 9, height = 6)
